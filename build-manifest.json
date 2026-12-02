@@ -1,0 +1,25 @@
+[
+  {
+    "Author": "UnknownX, Taurenkey",
+    "Name": "ReActionEx",
+    "Punchline": "QoL for the battle system.",
+    "Description": "Improves aspects of the battle system with action stacks (like MOAction) and various QoL settings. Now with more devious features.",
+    "IconUrl": "",
+    "ImageUrls": [
+      ""
+    ],
+    "RepoUrl": "https://github.com/WayneXXDD/ReActionEX",
+    "CategoryTags": [
+      "jobs"
+    ],
+    "InternalName": "ReActionEx",
+    "AssemblyVersion": "1.0.1.3",
+    "Changelog": "Compatibility build: native hook declarations updated for API 15; existing settings and commands are retained.",
+    "DalamudApiLevel": 15,
+    "ApplicableVersion": "any",
+    "IsTestingExclusive": false,
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/ReActionEX/plugin-repo/plugins/ReActionEx/latest.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/ReActionEX/plugin-repo/plugins/ReActionEx/latest.zip",
+    "LastUpdate": 1796213908
+  }
+]
