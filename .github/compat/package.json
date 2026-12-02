@@ -1,0 +1,29 @@
+{
+  "InternalName": "ReActionEx",
+  "Name": "ReActionEx",
+  "Version": "1.0.1.3",
+  "Project": "ReAction/ReActionEx.csproj",
+  "Manifest": "ReAction/ReActionEx.json",
+  "Upstream": "Taurenkey/ReActionEX",
+  "ChangedOriginalFiles": [
+    "ReAction/Game.cs",
+    "ReAction/ReActionEx.csproj"
+  ],
+  "ConfigFiles": [
+    "ReAction/Configuration.cs",
+    "ReAction/Hypostasis/Dalamud/PluginConfiguration.cs",
+    "ReAction/PronounManager.cs"
+  ],
+  "ECommonsCommit": "91f86e0171df05ece775b7532829f6bf51a19e00",
+  "NativeChecks": [
+    {
+      "Assembly": "ReActionEx.dll",
+      "Namespace": "ReActionEx",
+      "Type": "Game",
+      "Method": "ResolvePlaceholderDetour",
+      "SdkType": "PronounModule",
+      "SdkDelegate": "ResolvePlaceholder"
+    }
+  ],
+  "UpstreamBase": "63582cf780112539e03a893e4477950137407b10"
+}

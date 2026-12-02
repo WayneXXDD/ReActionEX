@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using InteropGenerator.Runtime;
 using Dalamud.Hooking;
 using FFXIVClientStructs.FFXIV.Client.Game.Control;
 using FFXIVClientStructs.FFXIV.Client.System.Framework;
@@ -129,11 +130,12 @@ public static unsafe class Game
         DalamudApi.TargetManager.FocusTarget = DalamudApi.ObjectTable.FirstOrDefault(o => o.DataId == FocusTargetInfo.DataID && o.Name.ToString() == FocusTargetInfo.Name);
     }
 
-    private delegate GameObject* ResolvePlaceholderDelegate(PronounModule* pronounModule, string text, Bool defaultToTarget, Bool allowPlayerNames, Bool a5);
+    // Compatibility patch (2026-12-02): retain the native UTF-8 pointer and byte flags.
     [HypostasisSignatureInjection("E8 ?? ?? ?? ?? 33 ED 4C 8B F8")]
-    private static Hook<ResolvePlaceholderDelegate> ResolvePlaceholderHook;
-    private static GameObject* ResolvePlaceholderDetour(PronounModule* pronounModule, string text, Bool defaultToTarget, Bool allowPlayerNames, Bool a5) =>
-        ResolvePlaceholderHook.Original(pronounModule, text, defaultToTarget, allowPlayerNames || ReAction.Config.EnablePlayerNamesInCommands, a5);
+    private static Hook<PronounModule.Delegates.ResolvePlaceholder> ResolvePlaceholderHook;
+    private static GameObject* ResolvePlaceholderDetour(PronounModule* pronounModule, CStringPointer text, byte defaultToTarget, byte allowPlayerNames, bool a5) =>
+        ResolvePlaceholderHook.Original(pronounModule, text, defaultToTarget,
+            ReAction.Config.EnablePlayerNamesInCommands ? (byte)1 : allowPlayerNames, a5);
 
     private static GameObject* GetGameObjectFromPronounIDDetour(PronounModule* pronounModule, PronounID pronounID)
     {
