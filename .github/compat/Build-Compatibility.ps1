@@ -20,6 +20,14 @@ foreach ($path in $config.ConfigFiles) {
 if ($config.ContainsKey('ECommonsCommit')) {
     $actual = (git -C ECommons rev-parse HEAD).Trim()
     if ($actual -cne $config.ECommonsCommit) { throw 'Unexpected ECommons revision.' }
+    # Compatibility patch (2026-12-02): bind the original Lumina row type explicitly.
+    $questPath = 'ECommons/ECommons/ExcelServices/Sheets/QuestDialogueText.cs'
+    git -C ECommons diff --exit-code -- ECommons/ExcelServices/Sheets/QuestDialogueText.cs | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Quest row source changed before its compatibility patch.' }
+    $quest = [IO.File]::ReadAllText((Join-Path $root $questPath))
+    if ($quest -notmatch 'using Lumina\.Excel;') { throw 'Expected Lumina Excel import.' }
+    $quest = $quest.Replace('using Lumina.Excel;', "using Lumina.Excel;" + [char]10 + "using ExcelPage = Lumina.Excel.ExcelPage; // Compatibility patch: 2026-12-02.")
+    [IO.File]::WriteAllText((Join-Path $root $questPath), $quest, [Text.UTF8Encoding]::new($false))
 }
 if ($config.ContainsKey('ECommonsMapPatch')) {
     git -C ECommons diff --exit-code -- ECommons/Hooks/MapEffect.cs | Out-Null

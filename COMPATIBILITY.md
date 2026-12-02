@@ -6,3 +6,5 @@ The original plugin identity, configuration source and command handlers are reta
 
 GitHub Actions verifies the compiled hook signatures against the SDK's generated native delegates, preserves the configuration source, and publishes the stable package only after checks pass. Automated checks are not an in-game test.
 
+
+A build compatibility alias explicitly selects Lumina.Excel.ExcelPage in the pinned ECommons QuestDialogueText row. This preserves its original row type when the SDK also defines a native ExcelPage structure.
