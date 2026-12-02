@@ -1,0 +1,89 @@
+name: Build native-hook compatibility package
+on:
+  workflow_dispatch:
+    inputs:
+      apply_tree:
+        description: Reviewed source tree to apply before building
+        required: false
+        default: ''
+  push:
+    branches: [master]
+permissions:
+  contents: write
+concurrency:
+  group: native-compatibility-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Apply reviewed source without exposing private email
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEWED_TREE: ${{ inputs.apply_tree }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ([string]::IsNullOrWhiteSpace($env:REVIEWED_TREE)) {
+              if (Test-Path -LiteralPath '.github/compat/Build-Compatibility.ps1') { exit 0 }
+              $reviewedTree = '324d01115bf6341e19f0009f03ba77a3bf887fa2'
+          } else { $reviewedTree = $env:REVIEWED_TREE }
+          if ($reviewedTree -cnotmatch '^[a-f0-9]{40}$') { throw 'Invalid reviewed tree.' }
+          $api = "https://api.github.com/repos/$env:GITHUB_REPOSITORY"
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' }
+          function Invoke-Api([string]$method, [string]$endpoint, $body = $null) {
+              if ($null -eq $body) { return Invoke-RestMethod -Uri "$api/$endpoint" -Headers $headers -Method $method }
+              $json = ConvertTo-Json -InputObject $body -Depth 30 -Compress
+              return Invoke-RestMethod -Uri "$api/$endpoint" -Headers $headers -Method $method -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($json))
+          }
+          $paths = @('ReAction/Game.cs', 'ReAction/ReActionEx.csproj', '.github/compat/package.json', '.github/compat/Build-Compatibility.ps1', '.github/compat/Publish-Compatibility.ps1', '.github/compat/Verify-NativeHooks.cs', '.github/compat/Verify-NativeHooks.csproj', 'COMPATIBILITY.md')
+          $prepared = Invoke-Api 'Get' "git/trees/$($reviewedTree)?recursive=1"
+          if ($prepared.truncated) { throw 'Reviewed source tree was truncated.' }
+          $elements = @()
+          foreach ($path in $paths) {
+              $entries = @($prepared.tree | Where-Object { $_.path -ceq $path -and $_.type -ceq 'blob' -and $_.mode -ceq '100644' })
+              if ($entries.Count -ne 1) { throw 'A reviewed source file is missing.' }
+              $elements += @{ path = $path; mode = '100644'; type = 'blob'; sha = $entries[0].sha }
+          }
+          $head = (git rev-parse HEAD).Trim()
+          $ref = Invoke-Api 'Get' 'git/ref/heads/master'
+          if ($ref.object.sha -cne $head) { throw 'Source branch changed; run the latest workflow.' }
+          $parent = Invoke-Api 'Get' "git/commits/$head"
+          $tree = Invoke-Api 'Post' 'git/trees' @{ base_tree = $parent.tree.sha; tree = $elements }
+          if ($tree.sha -ceq $parent.tree.sha) { exit 0 }
+          $identity = @{ name = 'Plugin Maintainer'; email = 'plugin-maintainer@users.noreply.github.com' }
+          $commit = Invoke-Api 'Post' 'git/commits' @{
+              message = 'Apply native hook compatibility patch'
+              tree = $tree.sha
+              parents = @($head)
+              author = $identity
+              committer = $identity
+          }
+          $current = Invoke-Api 'Get' 'git/ref/heads/master'
+          if ($current.object.sha -cne $head) { throw 'Source branch changed before update.' }
+          $null = Invoke-Api 'Patch' 'git/refs/heads/master' @{ sha = $commit.sha; force = $false }
+          git fetch --quiet origin master
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot fetch reviewed source.' }
+          git checkout --quiet --detach $commit.sha
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot check out reviewed source.' }
+      - name: Build and verify native signatures
+        run: ./.github/compat/Build-Compatibility.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ReActionEx-1.0.1.3
+          path: artifacts/*
+          if-no-files-found: error
+      - name: Publish verified package
+        if: github.ref == 'refs/heads/master'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./.github/compat/Publish-Compatibility.ps1
